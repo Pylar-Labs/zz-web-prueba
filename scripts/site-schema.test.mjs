@@ -338,7 +338,7 @@ describe("RF-7: texto legible y estructura equivalentes", () => {
   it("el informe es JSON puro", () => {
     const r = validateSite(delPath(full(), "name"));
     assert.deepEqual(JSON.parse(JSON.stringify(r)), r);
-    assert.equal(r.schemaVersion, "2.3");
+    assert.equal(r.schemaVersion, "2.4");
   });
   it("formatReport() lista cada error con su ruta, código y mensaje", () => {
     let d = delPath(full(), "name");
@@ -351,7 +351,7 @@ describe("RF-7: texto legible y estructura equivalentes", () => {
       assert.ok(text.includes(e.code), `el texto debe incluir el código ${e.code}`);
       assert.ok(text.includes(e.message), `el texto debe incluir el mensaje de ${e.path}`);
     }
-    assert.match(text, /2\.3/);
+    assert.match(text, /2\.4/);
   });
   it("formatReport() de datos válidos lo indica", () => {
     assert.match(schema.formatReport(validateSite(full())), /v[aá]lidos/);
@@ -935,7 +935,7 @@ describe("RF-35, RF-36: documentación generada desde el esquema", () => {
   it("el Markdown declara la versión, el registro de cambios y que los datos no llevan versión", () => {
     const md = committed("site-schema.md");
     assert.ok(md.includes(`Versión del contrato: ${schema.SCHEMA_VERSION}`));
-    assert.equal(schema.SCHEMA_VERSION, "2.3");
+    assert.equal(schema.SCHEMA_VERSION, "2.4");
     for (const entry of schema.CHANGELOG) {
       assert.ok(md.includes(`### ${entry.version}`), `falta la versión ${entry.version} en el registro de cambios`);
       for (const change of entry.changes) assert.ok(md.includes(change), `falta el cambio: ${change}`);

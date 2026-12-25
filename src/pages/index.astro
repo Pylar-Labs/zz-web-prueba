@@ -8,8 +8,12 @@ import Testimonials from "@/components/sections/Testimonials.astro";
 import ProductGrid from "@/components/sections/ProductGrid.astro";
 import Contact from "@/components/sections/Contact.astro";
 import WhatsAppFloat from "@/components/sections/WhatsAppFloat.astro";
+import CookieConsent from "@/components/CookieConsent.astro";
+import { CONSENT_TEXT } from "@/content/ui-text";
+import { buildSeo } from "@/lib/seo";
 
 const { name, social, products, testimonials, ui } = siteConfig;
+const seo = buildSeo(siteConfig, Astro.site);
 
 // El menú solo enlaza a las secciones que existen con estos datos. Los textos salen del idioma de la web.
 const navLinks = [
@@ -31,9 +35,12 @@ const navLinks = [
     <meta name="generator" content={Astro.generator} />
     <meta name="description" content={siteConfig.description} />
     <title>{name}</title>
+    {seo.canonical && <link rel="canonical" href={seo.canonical} />}
+    {seo.meta.map((tag) => <meta {...tag} />)}
+    <script is:inline type="application/ld+json" set:html={seo.jsonLd} />
   </head>
 
-  <body class="bg-background text-foreground antialiased">
+  <body class="bg-background text-foreground antialiased">{siteConfig.analytics && <CookieConsent />}
 
     <!-- Header -->
     <header class="fixed top-0 z-40 w-full border-b border-border/40 bg-background/80 backdrop-blur-md">
@@ -109,6 +116,11 @@ const navLinks = [
           <p class="min-w-0 wrap-anywhere text-xs text-muted-foreground">
             © {new Date().getFullYear()} {name}. {ui.footer.rights}
           </p>
+          {siteConfig.analytics && (
+            <button type="button" data-cookie-preferences class="min-h-11 cursor-pointer text-xs text-muted-foreground underline hover:text-foreground">
+              {CONSENT_TEXT[siteConfig.language].preferences}
+            </button>
+          )}
           {(social.instagram || social.facebook) && (
           <div class="flex gap-4">
             {

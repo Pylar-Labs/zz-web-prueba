@@ -2,7 +2,7 @@
 Template base de landing de Pylar Labs. El servicio web de la agencia lo usa para generar las webs de los clientes a partir de su solicitud, cambiando solo datos y paleta.
 
 ## Stack y estructura
-- Stack: Astro 7.4 · React 19 · Tailwind 4.3 · shadcn/ui · TypeScript · Node ≥ 22.23.4
+- Stack: Astro 7.5 · React 19 · Tailwind 4.3 · shadcn/ui · TypeScript · Node ≥ 22.23.4
 - `src/content/site.data.json` datos del sitio (lo que escribe el generador) · `src/content/site.schema.ts` esquema y validación · `src/content/site.config.ts` cargador
 - `src/` código · `scripts/` validación, comprobadores y tests (no hay carpeta `tests/`) · `docs/` constitución y contrato generado
 - `docs/constitution.md` principios · `specs/NNN-*/` specs activas · `MEMORY.md` memoria entre sesiones
@@ -20,7 +20,7 @@ Template base de landing de Pylar Labs. El servicio web de la agencia lo usa par
 
 ## Reglas de dominio / trampas conocidas
 - Datos del cliente solo en `src/content/site.data.json`. `site.config.ts` solo carga, valida y completa valores por defecto: no poner datos ahí. Para usar otro archivo de datos (pruebas, builds de verificación) está la variable `SITE_DATA`.
-- El contrato (campos, obligatorios, límites, reglas entre campos) vive en `src/content/site.schema.ts`, versión 2.3. Cambiar su forma = preguntar, subir la versión, anotarlo en `CHANGELOG` y ejecutar `npm run schema:export`. `docs/site-schema.md` y `docs/site.schema.json` son generados: no se editan a mano.
+- El contrato (campos, obligatorios, límites, reglas entre campos) vive en `src/content/site.schema.ts`, versión 2.4. Cambiar su forma = preguntar, subir la versión, anotarlo en `CHANGELOG` y ejecutar `npm run schema:export`. `docs/site-schema.md` y `docs/site.schema.json` son generados: no se editan a mano.
 - Los dos documentos de `docs/` (`site-schema.md`, `site.schema.json`) se guardan siempre con LF (`.gitattributes`) y los tests toleran CRLF frente a LF; el resto del proyecto no cambia. Un clon anterior que los tenga con CRLF o marcados modificados sin cambios: borrar los dos y `git checkout -- docs/site-schema.md docs/site.schema.json` (en PowerShell, `Remove-Item` en vez de `rm`).
 - Los datos inválidos se rechazan con la lista completa de errores (ruta, código estable y mensaje en español); no se corrigen ni se recortan solos. Un campo no previsto también se rechaza.
 - Los scripts de Node importan `site.schema.ts` y `icons.ts` quitando los tipos: en esos archivos usar solo `import type`, extensiones `.ts` en rutas relativas, sin `enum` ni el alias `@/`.

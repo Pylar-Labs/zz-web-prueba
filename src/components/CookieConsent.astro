@@ -1,0 +1,128 @@
+---
+// Aviso de cookies (contrato 2.4). Solo se incluye en webs con `analytics`: sin él no hay HTML ni script.
+import { siteConfig } from "@/content/site.config";
+import { CONSENT_TEXT } from "@/content/ui-text";
+
+const { analytics, language } = siteConfig;
+const text = CONSENT_TEXT[language];
+// Botones iguales y con los colores de mayor contraste, sea cual sea la paleta del cliente.
+const button =
+  "flex-1 cursor-pointer rounded-lg border border-foreground bg-background px-3 py-2 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground";
+---
+
+<div
+  id="cookie-consent"
+  role="region"
+  aria-label={text.preferences}
+  data-ga4={analytics?.ga4Id}
+  data-pixel={analytics?.metaPixelId}
+  hidden
+  class="fixed bottom-6 left-4 right-24 z-50 rounded-xl border border-border bg-card p-4 text-card-foreground shadow-lg sm:right-auto sm:max-w-sm"
+>
+  <p class="text-sm">{analytics?.metaPixelId ? text.messageAds : text.message}</p>
+  <div class="mt-3 flex flex-wrap gap-2">
+    <button type="button" data-consent="accepted" class={button}>{text.accept}</button>
+    <button type="button" data-consent="rejected" class={button}>{text.reject}</button>
+  </div>
+</div>
+
+<script>
+  import { CONSENT_KEY, expiredCookies, readChoice, saveChoice, scriptsToLoad, type Choice } from "../lib/consent";
+
+  const w = window as any;
+  const notice = document.getElementById("cookie-consent")!;
+  const ids = { ga4: notice.dataset.ga4, pixel: notice.dataset.pixel };
+  const storage = () => localStorage;
+  let loaded = false;
+  let opener: HTMLElement | null = null;
+
+  function load(choice: Choice | null) {
+    const sources = scriptsToLoad(choice, ids);
+    if (loaded || sources.length === 0) return;
+    loaded = true;
+    if (ids.ga4) {
+      w.dataLayer = w.dataLayer || [];
+      // gtag exige el objeto `arguments`, no un array.
+      w.gtag = function () {
+        w.dataLayer.push(arguments);
+      };
+      w.gtag("js", new Date());
+      w.gtag("config", ids.ga4);
+    }
+    if (ids.pixel) {
+      const fbq: any = function () {
+        fbq.callMethod ? fbq.callMethod.apply(fbq, arguments) : fbq.queue.push(arguments);
+      };
+      Object.assign(fbq, { push: fbq, loaded: true, version: "2.0", queue: [], disablePushState: true });
+      w.fbq = w._fbq = fbq;
+      // Solo visitas: sin los eventos automáticos de clic del Pixel.
+      fbq("set", "autoConfig", false, ids.pixel);
+      fbq("init", ids.pixel);
+      fbq("track", "PageView");
+    }
+    for (const src of sources) {
+      document.head.append(Object.assign(document.createElement("script"), { async: true, src }));
+    }
+  }
+
+  function show(visible: boolean) {
+    notice.hidden = !visible;
+    // Hueco al final de la página para que el aviso no tape lo último.
+    document.body.style.paddingBottom = visible ? `${window.innerHeight - notice.getBoundingClientRect().top}px` : "";
+  }
+
+  function cut() {
+    // Que las librerías ya cargadas no vuelvan a crear las cookies mientras se recarga.
+    if (ids.ga4) w[`ga-disable-${ids.ga4}`] = true;
+    w.fbq?.("consent", "revoke");
+    expiredCookies(document.cookie, location.hostname).forEach((cookie) => (document.cookie = cookie));
+    location.reload();
+  }
+
+  // La elección puede haber cambiado en otra pestaña o mientras la página esperaba en el historial.
+  function sync() {
+    const choice = readChoice(storage);
+    if (loaded) {
+      if (choice !== "accepted") cut();
+      return;
+    }
+    show(choice === null);
+    load(choice);
+  }
+
+  notice.querySelectorAll<HTMLButtonElement>("[data-consent]").forEach((button) =>
+    button.addEventListener("click", () => {
+      const choice = button.dataset.consent as Choice;
+      // También si la aceptó otra pestaña después de abrir esta.
+      const wasAccepted = loaded || readChoice(storage) === "accepted";
+      saveChoice(storage, choice);
+      show(false);
+      if (choice === "rejected" && wasAccepted) return cut();
+      load(choice);
+      // El foco vuelve al botón del pie o pasa al contenido; sin esto caería en `body`.
+      let target = opener;
+      if (!target) {
+        target = document.querySelector<HTMLElement>("main")!;
+        target.tabIndex = -1;
+      }
+      opener = null;
+      target.focus({ preventScroll: true });
+    }),
+  );
+
+  document.querySelectorAll<HTMLElement>("[data-cookie-preferences]").forEach((link) =>
+    link.addEventListener("click", () => {
+      opener = link;
+      show(true);
+      notice.querySelector("button")?.focus();
+    }),
+  );
+
+  window.addEventListener("storage", (event) => {
+    if (event.key === null || event.key === CONSENT_KEY) sync();
+  });
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) sync();
+  });
+  sync();
+</script>

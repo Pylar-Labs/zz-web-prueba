@@ -25,3 +25,9 @@ pnpm-debug.log*
 .env.*
 .claude/settings.local.json
 *.log
+.adopt-backup/
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx

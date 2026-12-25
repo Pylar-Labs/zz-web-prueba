@@ -10,7 +10,7 @@
 //      ni mensajes de WhatsApp de otro idioma (spec 004).
 // Los datos se leen de SITE_DATA o, si no existe, de src/content/site.data.json.
 // Salida del proceso: 0 = sin problemas · 1 = hay problemas · 2 = no se pudo leer algún archivo.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -156,6 +156,41 @@ for (const raw of new Set([...html.matchAll(/https:\/\/wa\.me\/[^?"'\s<>]*\?text
   if (!messagePatterns.some((pattern) => pattern.test(text))) {
     problems.push(`Un mensaje de WhatsApp no está en el idioma de la web ("${language}"): "${text.slice(0, 80)}".`);
   }
+}
+
+// 6) SEO mínimo del inicio: que borrar las etiquetas del .astro no pase en silencio.
+if (!/<meta\b[^>]*\sproperty="og:title"/.test(html)) problems.push("El inicio no tiene og:title.");
+const jsonLdTypes = [...html.matchAll(/<script\b[^>]*\stype="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map((m) => {
+  try {
+    return JSON.parse(m[1])["@type"];
+  } catch {
+    return undefined;
+  }
+});
+if (!jsonLdTypes.includes("LocalBusiness")) problems.push('El inicio no tiene un JSON-LD legible con @type "LocalBusiness".');
+for (const file of ["robots.txt", "sitemap.xml"]) {
+  if (!existsSync(resolve(root, "dist", file))) problems.push(`Falta dist/${file}.`);
+}
+const robotsPath = resolve(root, "dist/robots.txt");
+const sitemapUrl = existsSync(robotsPath) ? /^Sitemap:\s*(\S+)/m.exec(read(robotsPath, ""))?.[1] : undefined;
+if (sitemapUrl) {
+  const link = /<link\b[^>]*\srel="canonical"[^>]*>/.exec(html)?.[0] ?? "";
+  const canonical = /\shref="([^"]*)"/.exec(link)?.[1] ?? "";
+  if (!URL.canParse(canonical) || new URL(canonical).origin !== new URL(sitemapUrl).origin) {
+    problems.push(`robots.txt enlaza ${sitemapUrl} y el canonical del inicio es "${canonical}": deben tener el mismo dominio.`);
+  }
+}
+
+// 7) Analítica (contrato 2.4): sin ella no hay rastro; con ella hay aviso y el navegador no carga nada
+// de Google ni de Meta por su cuenta (solo el script propio, después de aceptar).
+if (data.analytics?.ga4Id || data.analytics?.metaPixelId) {
+  if (!/\sid="cookie-consent"/.test(html) || !/\sdata-cookie-preferences[\s>=]/.test(html)) {
+    problems.push("Hay analítica y falta el aviso de cookies o su enlace al pie.");
+  }
+  const autoLoaded = /<(?:script|link|img|iframe|source)\b[^>]*\s(?:src|href|srcset)="[^"]*(?:googletagmanager\.com|google-analytics\.com|connect\.facebook\.net|facebook\.com\/tr)/;
+  if (autoLoaded.test(html)) problems.push("Una etiqueta carga algo de Google o Meta antes de que el visitante acepte.");
+} else if (/id="cookie-consent"|data-cookie-preferences|googletagmanager\.com\/gtag|connect\.facebook\.net/.test(html)) {
+  problems.push("Sin analítica en los datos, la página lleva restos del aviso o de la carga de analítica.");
 }
 
 if (problems.length > 0) {

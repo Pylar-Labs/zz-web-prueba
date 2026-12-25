@@ -374,6 +374,21 @@
         }
       },
       "additionalProperties": false
+    },
+    "analytics": {
+      "description": "Medición de visitas (opcional). Con algún identificador se muestra un aviso de cookies y nada se carga hasta aceptar. Un objeto vacío equivale a no incluirlo.",
+      "type": "object",
+      "properties": {
+        "ga4Id": {
+          "description": "Identificador de Google Analytics 4 (opcional): `G-` y de 4 a 20 letras mayúsculas o números.",
+          "type": "string"
+        },
+        "metaPixelId": {
+          "description": "Identificador de Meta Pixel (opcional): solo dígitos, de 5 a 20.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
     }
   },
   "required": [

@@ -3,6 +3,7 @@
 // Sale con código 1 si falta algo BLOQUEANTE. Con --hook imprime un aviso para el agente.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
+import { homedir } from 'node:os';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -58,10 +59,73 @@ if (!existsSync(join(root, '.git'))) {
   }
 }
 
+// 5b) Optimización de tokens (opcional: solo avisos, ver README "Optimización de tokens")
+const sh = (cmd) => { try { return execSync(cmd, { stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch { return null; } };
+const userSettings = (() => { try { return readFileSync(join(homedir(), '.claude', 'settings.json'), 'utf8'); } catch { return ''; } })();
+const anySettings = userSettings + (read('.claude/settings.json') || '') + (read('.claude/settings.local.json') || '');
+// Segundo intento con sh: en Windows el hook y los comandos reescritos corren en Git Bash, cuyo PATH puede diferir del de cmd.
+const gain = sh('rtk gain') ?? sh('sh -c "rtk gain"');
+if (gain === null || !/Token Savings|No tracking data/i.test(gain)) {
+  warnings.push('rtk no disponible o es otro paquete "rtk" (opcional: `winget install rtk-ai.rtk` o `brew install rtk`; luego `rtk init -g`)');
+} else if (!/"rtk hook/.test(userSettings)) {
+  warnings.push('rtk instalado pero sin hook en ~/.claude/settings.json (ejecuta `rtk init -g`; si no lo parchea, añade el hook a mano)');
+}
+if (!/"ponytail@ponytail"\s*:\s*true/.test(anySettings)) {
+  warnings.push('ponytail no habilitado (opcional: `/plugin marketplace add DietrichGebert/ponytail` y `/plugin install ponytail@ponytail`)');
+}
+if (existsSync(join(root, 'graphify-out')) && sh('graphify --help') === null) {
+  warnings.push('Hay graphify-out/ pero el CLI `graphify` no está instalado (`uv tool install graphifyy`)');
+}
+
+// 5b2) Agentes del equipo (opcional): si hay .claude/agents, el hook del tester debe existir y poder ejecutarse
+if (existsSync(join(root, '.claude/agents/tester.md')) && !existsSync(join(root, '.claude/hooks/tests_only.mjs'))) {
+  warnings.push('.claude/agents/tester.md necesita .claude/hooks/tests_only.mjs (sin él el tester podría editar código; copia el hook desde la plantilla)');
+}
+
+// 5b3) Diseño (solo avisos): proyectos con UI sin docs/design.md o sin la skill frontend-design
+const gradle = (read('app/build.gradle.kts') || read('app/build.gradle') || '');
+const isAndroid = /com\.android\.application/.test(gradle) || existsSync(join(root, 'app/src/main/AndroidManifest.xml'));
+const hasUi = isAndroid || existsSync(join(root, 'index.html')) || existsSync(join(root, 'src/index.html')) || /"(react|vue|svelte|next|nuxt|astro|solid-js|@angular\/core|tailwindcss)"/.test(read('package.json') || '');
+if (hasUi) {
+  if (!existsSync(join(root, 'docs/design.md'))) warnings.push('Proyecto con interfaz y sin docs/design.md: corre /design (propone alternativas de estética, paleta, tipografía y movimiento; en proyectos ya hechos audita la UI actual)');
+  if (!isAndroid && !/"frontend-design@[^"]+"\s*:\s*true/.test(anySettings)) warnings.push('Skill frontend-design no habilitada (opcional: `/plugin install frontend-design@claude-plugins-official`; ver README "Diseño UX/UI")');
+}
+
+// 5b4) Orquestador: necesita su hook de escritura y el verificador
+if (existsSync(join(root, '.claude/agents/orchestrator.md'))) {
+  if (!existsSync(join(root, '.claude/hooks/write_guard.mjs'))) warnings.push('.claude/agents/orchestrator.md necesita .claude/hooks/write_guard.mjs (sin él podría escribir código; copia el hook desde la plantilla)');
+  const faltan = ['verifier', 'project-init', 'designer', 'specifier', 'planner', 'task-planner', 'implementer', 'tester', 'reviewer'].filter((a) => !existsSync(join(root, `.claude/agents/${a}.md`)));
+  if (faltan.length) warnings.push(`El orquestador delega en agentes que faltan en .claude/agents/: ${faltan.join(', ')} (copia desde la plantilla o corre adopt.mjs --update)`);
+}
+
+// 5c) Lint/formato en proyectos JS/TS (solo aviso)
+const pkg = read('package.json');
+if (pkg && !/"(oxlint|eslint|@biomejs\/biome)"/.test(pkg)) {
+  warnings.push('package.json sin linter (oxlint/eslint/biome): recomendado `oxlint` + `oxfmt` (ver README "Lint y formato"); pídeselo al agente o corre /init-project');
+}
+
+// 5d) Seguridad (solo avisos, ver README "Seguridad")
+const projSettings = read('.claude/settings.json') || '';
+if (!/"deny"\s*:\s*\[\s*"/.test(projSettings)) warnings.push('.claude/settings.json sin reglas permissions.deny (secretos, rm -rf…): ver README "Seguridad"');
+if (!projSettings.includes('guard.mjs')) warnings.push('Falta el hook PreToolUse scripts/guard.mjs en .claude/settings.json (desde la plantilla: adopt.mjs <ruta> --update)');
+if (/@latest/.test((read('.mcp.json') || '') + (read('opencode.json') || ''))) warnings.push('MCP con @latest en .mcp.json/opencode.json: fija una versión (riesgo de cadena de suministro)');
+if (!(read('AGENTS.md') || '').includes('## Seguridad')) warnings.push('AGENTS.md sin sección "## Seguridad": cópiala de la plantilla (ver README "Seguridad")');
+if (sh('gitleaks version') === null) warnings.push('gitleaks no instalado: guard.mjs no escaneará secretos antes de cada commit (`winget install Gitleaks.Gitleaks` o `brew install gitleaks`)');
+if (!/"sandbox"\s*:\s*\{[^}]*"enabled"\s*:\s*true/.test(anySettings)) {
+  warnings.push(process.platform === 'win32' ? 'Sin sandbox: Windows nativo no lo soporta (usa WSL2 o managed settings, ver README "Seguridad")' : 'Sandbox desactivado: actívalo con sandbox.enabled (ver README "Seguridad")');
+}
+
 // 6) Specs (informativo)
 const specsDir = join(root, 'specs');
 const specs = existsSync(specsDir) ? readdirSync(specsDir).filter((d) => /^\d{3}-/.test(d)) : [];
-const info = specs.length ? `Specs existentes: ${specs.join(', ')}` : 'Aún no hay specs: usa /spec <idea> para crear la primera.';
+let info = specs.length ? `Specs existentes: ${specs.join(', ')}` : 'Aún no hay specs: usa /spec <idea> para crear la primera.';
+// Aviso: spec con tareas pendientes y orquestador disponible
+if (existsSync(join(root, '.claude/agents/orchestrator.md'))) {
+  for (const s of specs) {
+    const n = (read(`specs/${s}/tasks.md`)?.match(/^\s*- \[ \]/gm) || []).length;
+    if (n >= 4) info += `\n  ℹ ${s}: ${n} tareas pendientes. Puedes usar /implement o el orquestador: abre \`claude --agent orchestrator\` y escribe "ejecuta specs/${s}"`;
+  }
+}
 
 const ok = blocking.length === 0;
 

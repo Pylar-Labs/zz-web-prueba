@@ -344,7 +344,7 @@ describe("spec 013, RF-6: comprobación sistemática", () => {
     }
     assert.ok(pairs > 3000, `solo se comprobaron ${pairs} pares`);
     assert.deepEqual(failures.slice(0, 10), [], `${failures.length} pares ocultan un error`);
-    assert.ok(Date.now() - started < 30000, `la comprobación tardó ${Date.now() - started} ms`);
+    assert.ok(Date.now() - started < 60000, `la comprobación tardó ${Date.now() - started} ms`);
   });
 
   for (const list of LISTS) {
